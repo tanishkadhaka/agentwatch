@@ -3,7 +3,7 @@
 ![eval-gate](https://github.com/tanishkadhaka/agentwatch/actions/workflows/eval-gate.yml/badge.svg)
 ![python](https://img.shields.io/badge/python-3.11-blue) ![streamlit](https://img.shields.io/badge/dashboard-streamlit-red)
 
-**🔗 Live demo:** _add your Streamlit link here_  ·  **🎥 2-min walkthrough:** _add your video link here_
+**🔗 Live demo:** [agent-watch.streamlit.app](https://agent-watch.streamlit.app/)  ·  **🎥 2-min walkthrough:** _add your video link here_
 
 <!-- After deploying, add 2-3 screenshots here, e.g. ![overview](docs/overview.png) -->
 
@@ -158,7 +158,8 @@ with guardrails OFF vs ON, judge-vs-human kappa, incidents caught.
    ```toml
    GROQ_API_KEY = "your-key"
    ```
-   (Leave Secrets empty to run the free offline mock.)
+   (Leave the key out to run the free offline mock.) Add `PUBLIC_DEMO = "1"` so visitors
+   can explore and chat but can't change labels or incident status.
 4. Deploy. On first start the dashboard generates demo data by itself, and the **Try it live** tab lets
    visitors chat with the governed agents (limited to 25 messages per visitor to protect your API quota).
 

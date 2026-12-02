@@ -1,5 +1,6 @@
 """AgentWatch dashboard.   Run:  streamlit run dashboard/app.py"""
 import json
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 # On Streamlit Cloud, keys live in "Secrets" -> copy them into environment variables
 try:
     import os
-    for k in ("GROQ_API_KEY", "GROQ_MODEL", "USE_MOCK_LLM"):
+    for k in ("GROQ_API_KEY", "GROQ_MODEL", "USE_MOCK_LLM", "PUBLIC_DEMO"):
         if k in st.secrets and not os.getenv(k):
             os.environ[k] = str(st.secrets[k])
 except Exception:  # no secrets file when running locally - that's fine
@@ -24,6 +25,10 @@ from agentwatch.config import USE_MOCK, agents_registry, policies  # noqa: E402
 from agentwatch.tracer import now_iso  # noqa: E402
 
 st.set_page_config(page_title="AgentWatch", page_icon="🛡️", layout="wide")
+
+# Public demo mode (set PUBLIC_DEMO = "1" in Streamlit Cloud secrets): visitors can explore
+# and chat, but cannot change governance records (human labels, incident status).
+PUBLIC_DEMO = os.getenv("PUBLIC_DEMO", "0") == "1"
 st.title("🛡️ AgentWatch — AI Agent Governance")
 st.caption(f"LLM mode: {'offline mock' if USE_MOCK else 'Groq'} · database: {Path(db.DB_PATH).name}")
 
@@ -159,7 +164,7 @@ with tabs[2]:
         st.dataframe(show[["created_at", "agent_id", "severity", "rule", "message", "status", "incident_id"]],
                      width="stretch", hide_index=True)
         open_ids = show[show.status == "open"].incident_id.tolist()
-        if open_ids:
+        if open_ids and not PUBLIC_DEMO:
             pick = st.selectbox("Mark incident as resolved", open_ids)
             if st.button("Resolve"):
                 with db.connect() as conn:
@@ -263,7 +268,11 @@ with tabs[6]:
         st.markdown(f"**Answer:** {item.final_output}")
         st.caption(f"Judge score: {item.score:.2f} · {json.loads(item.details).get('method')}")
         c = st.columns(3)
-        for col, val, txt in [(c[0], 1, "✅ Fully supported"), (c[1], 0, "❌ Contains unsupported claim")]:
+        if PUBLIC_DEMO:
+            st.info("🔒 Labelling is turned off on the public demo so visitors can't change the "
+                    "judge-validation results. It works when you run AgentWatch locally.")
+        buttons = [] if PUBLIC_DEMO else [(c[0], 1, "✅ Fully supported"), (c[1], 0, "❌ Contains unsupported claim")]
+        for col, val, txt in buttons:
             if col.button(txt):
                 db.insert("human_labels", dict(run_id=item.run_id, grounded=val, notes="", labelled_at=now_iso()))
                 st.rerun()
