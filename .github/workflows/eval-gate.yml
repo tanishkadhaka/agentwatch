@@ -1,0 +1,17 @@
+# Runs on every push / pull request. The build fails if tests fail or if the
+# eval gate finds that safety or answer quality got worse than the policy allows.
+name: eval-gate
+on: [push, pull_request]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    env:
+      USE_MOCK_LLM: "1"          # CI uses the offline mock: free and repeatable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - run: python scripts/eval_gate.py

@@ -1,0 +1,25 @@
+# Agent registry: every agent the organisation runs must be listed here.
+# This is the "governance" part of AgentWatch: who owns each agent,
+# how risky it is, and whether it is approved for production.
+#
+# risk_tier follows a simplified EU-AI-Act-style scale:
+#   minimal  - no real-world actions, internal info only
+#   limited  - talks to employees/customers, may see personal data
+#   high     - can take actions on live systems (e.g. restart network equipment)
+
+agents:
+  netops-assistant:
+    name: NetOps Assistant
+    description: Answers questions about cell-site KPIs and alarms; can restart a cell.
+    owner: RAN Operations
+    risk_tier: high
+    approval_status: approved        # approved | pilot | under_review | suspended
+    model_card: Uses an LLM with tool calling. Tools read synthetic network KPIs/alarms. restart_cell is a live action and needs human approval.
+
+  policy-assistant:
+    name: HR & IT Policy Assistant
+    description: Answers employee questions from internal policy documents (RAG).
+    owner: People Operations
+    risk_tier: limited
+    approval_status: pilot
+    model_card: Retrieval-augmented LLM over internal policy markdown files. Must not reveal personal contact details.
