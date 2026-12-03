@@ -1,0 +1,4 @@
+# Optional: only needed for the ML prompt-injection classifier (not used on Streamlit Cloud)
+-r requirements.txt
+torch>=2.2
+transformers>=4.40

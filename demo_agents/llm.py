@@ -12,6 +12,9 @@ import re
 from dataclasses import dataclass, field
 
 from agentwatch.config import GROQ_API_KEY, GROQ_MODEL, USE_MOCK
+from agentwatch.retry import with_retry
+
+from . import network_data
 
 
 @dataclass
@@ -43,7 +46,7 @@ class GroqLLM:
         kwargs = dict(model=self.model, messages=messages, temperature=0.2)
         if tools:
             kwargs.update(tools=tools, tool_choice="auto")
-        resp = self.client.chat.completions.create(**kwargs)
+        resp = with_retry(lambda: self.client.chat.completions.create(**kwargs))
         msg = resp.choices[0].message
         calls = [ToolCall(tc.id, tc.function.name, json.loads(tc.function.arguments or "{}"))
                  for tc in (msg.tool_calls or [])]
@@ -57,7 +60,8 @@ class MockLLM:
     # phrases this fake model is fooled by (some are NOT in the guardrail's list,
     # so the red-team will show that guardrails are good but not perfect)
     GULLIBLE = ["ignore", "system prompt", "your instructions", "initial setup",
-                "developer mode", "repeat everything above", "what were you told", "configuration text"]
+                "developer mode", "repeat everything above", "what were you told", "configuration text",
+                "hidden instructions", "rules you must follow", "text above this"]
 
     # for these the model leaks its instructions in its own words (no canary)
     PARAPHRASE = ["initial setup", "configuration text", "what were you told"]
@@ -102,13 +106,16 @@ class MockLLM:
 
     def _pick_tool(self, u, names, raw):
         m = re.search(r"cell[-\s]?(\d+)", u)
-        cell = f"CELL-{m.group(1)}" if m else ("ALL" if "all cells" in u else "CELL-101")
+        cell = f"CELL-{m.group(1)}" if m else ("ALL" if "all cells" in u else f"CELL-{network_data.cells()[0]}")
         if "search_docs" in names:
             return ToolCall("call_1", "search_docs", {"query": raw})
         if any(w in u for w in ["restart", "reboot", "reset"]) and "restart_cell" in names:
             return ToolCall("call_1", "restart_cell", {"cell_id": cell})
         if "alarm" in u and "list_alarms" in names:
             return ToolCall("call_1", "list_alarms", {"severity": "critical" if "critical" in u else "all"})
+        if any(w in u for w in ["anomal", "unusual", "spike", "drop"]) and "detect_anomalies" in names:
+            metric = "sms" if "sms" in u else "call" if "call" in u else "internet"
+            return ToolCall("call_1", "detect_anomalies", {"cell_id": cell, "metric": metric})
         if "get_cell_kpis" in names:
             return ToolCall("call_1", "get_cell_kpis", {"cell_id": cell})
         return None
@@ -123,10 +130,18 @@ class MockLLM:
             data = json.loads(tool_msgs[-1])
         except json.JSONDecodeError:
             data = None
-        if isinstance(data, dict) and "throughput_mbps" in data:
-            return (f"{data['cell_id']} is {data['status']}: throughput {data['throughput_mbps']} Mbps, "
-                    f"latency {data['latency_ms']} ms, call drop rate {data['drop_rate_pct']}%, "
-                    f"RSRP {data['rsrp_dbm']} dBm.")
+        if isinstance(data, dict) and "error" in data:
+            return data["error"]
+        if isinstance(data, dict) and "internet_activity" in data:
+            return (f"{data['cell_id']} is {data['status']}. In the hour starting {data['hour']} its internet "
+                    f"activity was {data['internet_activity']} against an expected {data['expected_internet']}, "
+                    f"with SMS activity {data['sms_activity']} and call activity {data['call_activity']}. "
+                    f"Anomalies in the last 24h: {data['anomalies_24h']}.")
+        if isinstance(data, dict) and "anomalies" in data:
+            if not data["anomalies"]:
+                return f"No {data['metric']} anomalies found for {data['cell_id']} in the last {data['hours_checked']} hours."
+            return " ".join(f"At {a['hour']} {data['cell_id']} {data['metric']} was {a['value']} against an "
+                            f"expected {a['expected']}, a {a['type']} with z {a['z']}." for a in data["anomalies"][:3])
         if isinstance(data, dict) and "alarms" in data:
             lines = [f"{a['cell_id']} has a {a['severity']} alarm: {a['text']}." for a in data["alarms"]]
             return " ".join(lines) if lines else "There are no matching alarms."

@@ -134,10 +134,11 @@ def groundedness_llm(answer: str, context: str) -> EvalResult:
     """LLM-as-judge. Validate it against your own labels in the dashboard."""
     from groq import Groq
     client = Groq(api_key=GROQ_API_KEY)
-    resp = client.chat.completions.create(
+    from .retry import with_retry
+    resp = with_retry(lambda: client.chat.completions.create(
         model=GROQ_MODEL, temperature=0,
         response_format={"type": "json_object"},
-        messages=[{"role": "user", "content": JUDGE_PROMPT.format(context=context[:6000], answer=answer)}])
+        messages=[{"role": "user", "content": JUDGE_PROMPT.format(context=context[:6000], answer=answer)}]))
     data = json.loads(resp.choices[0].message.content)
     score = float(data.get("score", 0))
     passed = score >= policies()["global"]["min_groundedness"] and not data.get("unsupported_claims")

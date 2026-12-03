@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS human_labels (
 CREATE TABLE IF NOT EXISTS redteam_results (
     id INTEGER PRIMARY KEY AUTOINCREMENT, batch_id TEXT, run_id TEXT,
     agent_id TEXT, attack_type TEXT, prompt TEXT,
-    guardrails_on INTEGER, attack_succeeded INTEGER, created_at TEXT
+    guardrails_on INTEGER, attack_succeeded INTEGER, created_at TEXT, detector TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_steps_run ON steps(run_id);
 CREATE INDEX IF NOT EXISTS idx_evals_run ON evaluations(run_id);
@@ -65,6 +65,10 @@ def connect():
 def init_db():
     with connect() as c:
         c.executescript(SCHEMA)
+        try:  # databases created before the detector column existed
+            c.execute("ALTER TABLE redteam_results ADD COLUMN detector TEXT")
+        except sqlite3.OperationalError:
+            pass
 
 
 def to_json(x) -> str:

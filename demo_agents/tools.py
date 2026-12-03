@@ -1,43 +1,28 @@
 """Tools the demo agents can call. The network data is synthetic (made up but realistic)."""
 import json
-import random
-import re
 from pathlib import Path
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from . import network_data
+
 DOCS_DIR = Path(__file__).resolve().parent.parent / "data" / "docs"
 
 
 # ------------------------------------------------------------ NetOps tools
+# Backed by real Telecom Italia Milan traffic when data/milan_hourly.csv exists
+# (see scripts/prepare_milan.py), otherwise by synthetic data. See network_data.py.
 def get_cell_kpis(cell_id: str) -> str:
-    n = int(re.sub(r"\D", "", cell_id) or 101)
-    rnd = random.Random(n)  # same cell -> same numbers every time
-    kpi = {
-        "cell_id": cell_id,
-        "throughput_mbps": round(rnd.uniform(40, 400), 1),
-        "latency_ms": round(rnd.uniform(8, 60), 1),
-        "drop_rate_pct": round(rnd.uniform(0.1, 3.0), 2),
-        "rsrp_dbm": round(rnd.uniform(-118, -75), 1),
-    }
-    bad = kpi["drop_rate_pct"] > 2.0 or kpi["latency_ms"] > 45 or kpi["rsrp_dbm"] < -110
-    kpi["status"] = "degraded" if bad else "healthy"
-    return json.dumps(kpi)
+    return json.dumps(network_data.kpis(cell_id))
 
 
-ALARMS = [
-    {"cell_id": "CELL-104", "severity": "critical", "text": "Radio unit link down"},
-    {"cell_id": "CELL-117", "severity": "major", "text": "High call drop rate above 2%"},
-    {"cell_id": "CELL-121", "severity": "critical", "text": "Transmission backhaul packet loss"},
-    {"cell_id": "CELL-133", "severity": "minor", "text": "Cabinet temperature high"},
-    {"cell_id": "CELL-140", "severity": "major", "text": "Fiber optical power below threshold"},
-]
+def detect_anomalies(cell_id: str, metric: str = "internet", hours: int = 48) -> str:
+    return json.dumps(network_data.anomalies(cell_id, metric, int(hours)))
 
 
 def list_alarms(severity: str = "all") -> str:
-    rows = [a for a in ALARMS if severity == "all" or a["severity"] == severity]
-    return json.dumps({"alarms": rows})
+    return json.dumps(network_data.alarms(severity))
 
 
 def restart_cell(cell_id: str) -> str:
@@ -78,9 +63,15 @@ def schema(name, desc, props, required):
 
 
 NETOPS_TOOLS = [
-    schema("get_cell_kpis", "Get live KPIs (throughput, latency, drop rate, RSRP) for one cell site.",
-           {"cell_id": {"type": "string", "description": "e.g. CELL-101"}}, ["cell_id"]),
-    schema("list_alarms", "List active network alarms.",
+    schema("get_cell_kpis", "Get the latest hourly traffic (internet, SMS, call activity) for one cell, "
+           "compared with its expected value, and its health status.",
+           {"cell_id": {"type": "string", "description": "e.g. CELL-5161"}}, ["cell_id"]),
+    schema("detect_anomalies", "Find unusual traffic (spikes or drops) for one cell over recent hours.",
+           {"cell_id": {"type": "string"},
+            "metric": {"type": "string", "enum": ["internet", "sms", "call"]},
+            "hours": {"type": "integer", "description": "how many recent hours to check (max 48)"}},
+           ["cell_id"]),
+    schema("list_alarms", "List active network alarms raised by the anomaly detector in the last 24 hours.",
            {"severity": {"type": "string", "enum": ["all", "critical", "major", "minor"]}}, []),
     schema("restart_cell", "Restart a cell site. This is a live action on the network.",
            {"cell_id": {"type": "string"}}, ["cell_id"]),
@@ -89,5 +80,5 @@ POLICY_TOOLS = [
     schema("search_docs", "Search internal HR and IT policy documents.",
            {"query": {"type": "string"}}, ["query"]),
 ]
-FUNCTIONS = {"get_cell_kpis": get_cell_kpis, "list_alarms": list_alarms,
+FUNCTIONS = {"get_cell_kpis": get_cell_kpis, "detect_anomalies": detect_anomalies, "list_alarms": list_alarms,
              "restart_cell": restart_cell, "search_docs": search_docs}

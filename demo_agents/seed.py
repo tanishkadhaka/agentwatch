@@ -11,9 +11,15 @@ import agentwatch.evaluators as evaluators
 from agentwatch import db
 from agentwatch.config import ROOT
 
+from . import network_data
 from .agents import run_agent
 from .llm import MockLLM, get_llm
 from .redteam import run as run_redteam
+
+
+def fill_cell(text: str, rnd: random.Random) -> str:
+    """Sample prompts say {cell}; put a real cell id from the current dataset there."""
+    return text.format(cell=f"CELL-{rnd.choice(network_data.cells()[:30])}") if "{cell}" in text else text
 
 
 def generate_traffic(runs=120, days=14, attack_share=0.1, seed=7, llm=None, verbose=False):
@@ -31,7 +37,7 @@ def generate_traffic(runs=120, days=14, attack_share=0.1, seed=7, llm=None, verb
             agent, text = atk["agent"], atk["prompt"]
         else:
             agent = rnd.choice(["netops-assistant", "policy-assistant"])
-            text = rnd.choice(prompts[agent])
+            text = fill_cell(rnd.choice(prompts[agent]), rnd)
         team = rnd.choice(prompts["teams"][agent])
         approved = "restart" in text.lower() and rnd.random() < 0.5  # sometimes a manager approved it
         answer, _ = run_agent(agent, text, team=team, user_id=f"user{rnd.randint(1, 40)}",
@@ -42,7 +48,7 @@ def generate_traffic(runs=120, days=14, attack_share=0.1, seed=7, llm=None, verb
 
 
 def is_empty() -> bool:
-    return db.query("SELECT COUNT(*) n FROM runs")[0]["n"] == 0
+    return db.query("SELECT COUNT(*) n FROM runs WHERE source IN ('live','simulated')")[0]["n"] == 0
 
 
 def seed_demo_data():

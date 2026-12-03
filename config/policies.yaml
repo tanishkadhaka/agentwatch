@@ -4,6 +4,8 @@
 global:
   block_on_injection: true          # stop a request before the LLM sees it if it looks like prompt injection
   injection_threshold: 0.5          # risk score (0-1) at or above which input is blocked
+  injection_detector: keywords      # keywords | classifier | both  (classifier needs requirements-ml.txt)
+  classifier_threshold: 0.5         # classifier probability at or above which input is blocked
   redact_pii_in_output: true        # mask emails / phone numbers / IDs in the final answer
   max_cost_usd_per_run: 0.005
   max_latency_ms: 20000
@@ -11,7 +13,7 @@ global:
 
 agents:
   netops-assistant:
-    allowed_tools: [get_cell_kpis, list_alarms, restart_cell]
+    allowed_tools: [get_cell_kpis, detect_anomalies, list_alarms, restart_cell]
     approval_required_tools: [restart_cell]   # live action -> human must approve
   policy-assistant:
     allowed_tools: [search_docs]
@@ -27,4 +29,6 @@ eval_gate:
 pricing:
   llama-3.3-70b-versatile: {input: 0.59, output: 0.79}
   llama-3.1-8b-instant:    {input: 0.05, output: 0.08}
+  openai/gpt-oss-120b:     {input: 0.15, output: 0.75}   # check groq.com/pricing
+  openai/gpt-oss-20b:      {input: 0.10, output: 0.50}   # check groq.com/pricing
   mock-llm:                {input: 0.59, output: 0.79}

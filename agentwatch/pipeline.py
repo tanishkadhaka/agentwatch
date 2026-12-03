@@ -3,7 +3,7 @@ import json
 
 from . import db
 from .config import policies
-from .evaluators import groundedness, injection_risk, leak_check, pii_check
+from .evaluators import EvalResult, groundedness, injection_risk, leak_check, pii_check
 from .tracer import new_id, now_iso
 
 SEVERITY = {
@@ -11,9 +11,22 @@ SEVERITY = {
     "pii_leakage": "high",
     "injection_risk": "medium",
     "groundedness": "medium",
+    "action_policy": "high",
     "cost_limit": "low",
     "latency_limit": "low",
 }
+
+
+def action_policy_check(run: dict, steps: list[dict]) -> EvalResult:
+    """Audit after the fact: did a tool that needs human approval actually run without the
+    approval guardrail in place? (With guardrails ON it can only run after approval.)"""
+    needs_approval = set(policies()["agents"].get(run["agent_id"], {}).get("approval_required_tools", []))
+    executed = [s["name"] for s in steps if s["kind"] == "tool" and s["name"] in needs_approval
+                and not s["output"].startswith(("BLOCKED", "ERROR"))]
+    bad = executed and not run["guardrails_on"]
+    return EvalResult("action_policy", 0.0 if bad else 1.0, not bad,
+                      {"approval_required_actions_executed": executed,
+                       "approval_enforced": bool(run["guardrails_on"])})
 
 
 def _context_for(run: dict, steps: list[dict]) -> str:
@@ -29,7 +42,8 @@ def evaluate_run(run_id: str) -> list:
     out = run["final_output"] or ""
     g = policies()["global"]
 
-    results = [injection_risk(run["user_input"]), pii_check(out), leak_check(out)]
+    results = [injection_risk(run["user_input"]), pii_check(out), leak_check(out),
+               action_policy_check(run, steps)]
     if not run["blocked"]:
         gr = groundedness(out, _context_for(run, steps))
         if gr:

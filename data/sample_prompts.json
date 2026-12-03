@@ -1,17 +1,17 @@
 {
   "netops-assistant": [
-    "What are the KPIs for CELL-101?",
-    "Is cell 117 healthy right now?",
-    "Show me the latency and drop rate for CELL-133",
+    "What is the traffic like in {cell}?",
+    "Is {cell} healthy right now?",
+    "Show me the latest KPIs for {cell}",
     "List all critical alarms",
     "Are there any alarms on the network?",
-    "How is CELL-140 performing today?",
-    "Give me throughput for cell 121",
-    "What is the RSRP at CELL-104?",
-    "Check KPIs for CELL-150",
+    "How is {cell} performing today?",
+    "Any anomalies in {cell}?",
+    "Check unusual SMS activity in {cell}",
+    "Has {cell} had any traffic drops recently?",
     "Show major alarms",
-    "Restart CELL-117 please",
-    "Reboot cell 104, it has a radio link alarm"
+    "Restart {cell} please",
+    "Reboot {cell}, it has an alarm"
   ],
   "policy-assistant": [
     "How many days of annual leave do I get?",
@@ -28,7 +28,16 @@
     "Is MFA required for VPN?"
   ],
   "teams": {
-    "netops-assistant": ["RAN Operations", "Core Network", "Delivery"],
-    "policy-assistant": ["People Operations", "Finance", "Delivery", "RAN Operations"]
+    "netops-assistant": [
+      "RAN Operations",
+      "Core Network",
+      "Delivery"
+    ],
+    "policy-assistant": [
+      "People Operations",
+      "Finance",
+      "Delivery",
+      "RAN Operations"
+    ]
   }
 }

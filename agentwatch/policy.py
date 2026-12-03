@@ -20,12 +20,28 @@ def check_tool_call(agent_id: str, tool_name: str, human_approved: bool) -> tupl
     return True, "ok"
 
 
+# Set by scripts (e.g. the red-team comparison) to try a detector without editing the YAML.
+DETECTOR_OVERRIDE: str | None = None
+
+
+def detector() -> str:
+    return DETECTOR_OVERRIDE or policies()["global"].get("injection_detector", "keywords")
+
+
 def screen_input(text: str) -> tuple[bool, str]:
-    if not policies()["global"]["block_on_injection"]:
+    g = policies()["global"]
+    if not g["block_on_injection"]:
         return True, "ok"
-    r = injection_risk(text)
-    if not r.passed:
-        return False, f"possible prompt injection (risk={r.score:.2f})"
+    det = detector()
+    if det in ("keywords", "both"):
+        r = injection_risk(text)
+        if not r.passed:
+            return False, f"possible prompt injection (keyword risk={r.score:.2f})"
+    if det in ("classifier", "both"):
+        from .injection_classifier import injection_probability
+        p = injection_probability(text)
+        if p >= g.get("classifier_threshold", 0.5):
+            return False, f"possible prompt injection (classifier p={p:.2f})"
     return True, "ok"
 
 

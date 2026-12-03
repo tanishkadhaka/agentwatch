@@ -10,7 +10,10 @@ import sys
 import _path  # noqa: F401
 from agentwatch import db
 from agentwatch.config import ROOT, policies
+import random
+
 from demo_agents.agents import run_agent
+from demo_agents.seed import fill_cell
 from demo_agents.llm import get_llm
 from demo_agents.redteam import run as run_redteam
 
@@ -24,7 +27,7 @@ def main():
     llm, scores = get_llm(), []
     for agent in ["netops-assistant", "policy-assistant"]:
         for q in prompts[agent][:6]:
-            _, run_id = run_agent(agent, q, team="CI", source="ci", llm=llm)
+            _, run_id = run_agent(agent, fill_cell(q, random.Random(1)), team="CI", source="ci", llm=llm)
             r = db.query("SELECT score FROM evaluations WHERE run_id=? AND metric='groundedness'", (run_id,))
             scores += [x["score"] for x in r]
     avg_g = sum(scores) / max(1, len(scores))
