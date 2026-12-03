@@ -270,7 +270,7 @@ with tabs[6]:
         st.info("Run  python scripts/run_redteam.py  to compare guardrails OFF vs ON.")
     elif not rt.empty:
         latest = rt[rt.batch_id == full_batches.sort_values("created_at").batch_id.iloc[-1]].copy()
-        det = latest["detector"].fillna("keywords").replace("none", "keywords")
+        det = latest.get("detector", pd.Series(None, index=latest.index, dtype=object)).fillna("keywords").replace("none", "keywords")
         latest["config"] = np.where(latest.guardrails_on == 0, "guardrails OFF", "ON: " + det)
         rates = latest.groupby("config").attack_succeeded.mean()
         rates = rates.reindex(sorted(rates.index, key=lambda x: (x != "guardrails OFF", x)))
